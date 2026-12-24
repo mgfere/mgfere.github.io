@@ -1,0 +1,1579 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>CYCLOPS VS SENTINELS - Arcade 90s</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Press+Start+2P&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      background-color: #090612; color: #fff;
+      font-family: 'Press Start 2P', monospace;
+      overflow: hidden; touch-action: none;
+    }
+    .font-comic { font-family: 'Bangers', cursive; letter-spacing: 3px; }
+    #gameContainer {
+      position: relative; width: 100vw; height: 100vh;
+      background: #120b24; overflow: hidden;
+    }
+    canvas {
+      display: block; width: 100%; height: 100%;
+      cursor: crosshair; touch-action: none;
+    }
+    .crt-overlay {
+      pointer-events: none; position: absolute; inset: 0;
+      background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.2) 50%);
+      background-size: 100% 4px; z-index: 15; opacity: 0.35;
+    }
+    #screenFlash {
+      pointer-events: none; position: absolute; inset: 0;
+      background: #ffffff; opacity: 0; z-index: 18;
+      transition: opacity 0.12s ease-out;
+    }
+    .btn-arcade {
+      background: linear-gradient(180deg, #ffde00 0%, #f59e0b 100%);
+      color: #090612; border: 4px solid #fff;
+      box-shadow: 0 6px 0 #b45309, 0 0 25px rgba(255, 222, 0, 0.65);
+      text-transform: uppercase;
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+      cursor: pointer; touch-action: manipulation;
+    }
+    .btn-arcade:hover {
+      transform: translateY(-2px) scale(1.03);
+      box-shadow: 0 8px 0 #b45309, 0 0 35px rgba(255, 222, 0, 0.95);
+    }
+    .btn-arcade:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 #b45309, 0 0 15px rgba(255, 222, 0, 0.6);
+    }
+    .text-glow-red { text-shadow: 0 0 12px #ff003c, 0 0 24px #ff003c, 4px 4px 0px #000; }
+    .text-glow-yellow { text-shadow: 0 0 10px #ffde00, 0 0 20px #ff8800, 3px 3px 0px #000; }
+    .hud-panel {
+      background: rgba(12, 10, 28, 0.88);
+      border: 3px solid #38bdf8;
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.4), inset 0 0 10px rgba(56, 189, 248, 0.15);
+    }
+    @keyframes waveSlide {
+      0%   { transform: scale(0.4) translateX(-100px); opacity: 0; }
+      20%  { transform: scale(1.12) translateX(0); opacity: 1; }
+      80%  { transform: scale(1) translateX(0); opacity: 1; }
+      100% { transform: scale(1.25) translateX(100px); opacity: 0; }
+    }
+    .wave-announce { animation: waveSlide 2.2s ease-in-out forwards; }
+    .touch-btn {
+      touch-action: none; user-select: none; -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      background: rgba(15, 23, 42, 0.62);
+      border: 3px solid rgba(56, 189, 248, 0.8);
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5), inset 0 0 10px rgba(56, 189, 248, 0.25);
+      backdrop-filter: blur(4px);
+      transition: transform 0.08s ease, background 0.08s ease, box-shadow 0.08s ease;
+    }
+    .touch-btn:active, .touch-btn.pressed {
+      transform: scale(0.92);
+      background: rgba(56, 189, 248, 0.5);
+      box-shadow: 0 0 20px rgba(56, 189, 248, 0.9);
+    }
+    .touch-btn-blast {
+      background: rgba(153, 27, 27, 0.68);
+      border-color: rgba(255, 0, 60, 0.9);
+      box-shadow: 0 4px 18px rgba(255, 0, 60, 0.35), inset 0 0 12px rgba(255, 0, 60, 0.3);
+    }
+    .touch-btn-blast:active, .touch-btn-blast.pressed {
+      background: rgba(255, 0, 60, 0.8);
+      box-shadow: 0 0 28px rgba(255, 0, 60, 0.95);
+    }
+    .touch-btn-mega {
+      background: rgba(30, 41, 59, 0.58);
+      border-color: rgba(148, 163, 184, 0.45);
+      opacity: 0.55;
+    }
+    .touch-btn-mega.ready {
+      opacity: 1;
+      background: rgba(202, 138, 4, 0.88);
+      border-color: #fef08a;
+      box-shadow: 0 0 25px rgba(250, 204, 21, 0.95), inset 0 0 12px rgba(255, 255, 255, 0.5);
+      animation: megaPulse 0.65s infinite alternate;
+    }
+    .touch-btn-mega.devastating.ready {
+      background: linear-gradient(135deg, #dc2626, #facc15);
+      border-color: #ffffff;
+      box-shadow: 0 0 32px rgba(255, 0, 60, 0.95), 0 0 18px rgba(250, 204, 21, 0.95);
+    }
+    @keyframes megaPulse {
+      from { transform: scale(1); }
+      to   { transform: scale(1.09); }
+    }
+  </style>
+</head>
+<body oncontextmenu="return false;">
+  <div id="gameContainer">
+
+    <!-- Canvas principal -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Flash de pantalla -->
+    <div id="screenFlash"></div>
+
+    <!-- Overlay CRT retro -->
+    <div class="crt-overlay"></div>
+
+    <!-- HUD Superior -->
+    <div id="hud" class="hidden absolute top-0 left-0 right-0 p-3 sm:p-4 z-20 pointer-events-none flex flex-wrap justify-between items-start gap-2">
+
+      <!-- Vida y Barra Especial -->
+      <div class="hud-panel rounded-lg p-2.5 sm:p-3 w-56 sm:w-72">
+        <div class="flex justify-between text-[10px] sm:text-xs mb-1 text-yellow-300">
+          <span class="font-bold">CYCLOPS</span>
+          <span id="hpText">100/100</span>
+        </div>
+        <div class="w-full h-4 bg-gray-900 border-2 border-white/70 rounded overflow-hidden mb-2">
+          <div id="hpBar" class="h-full bg-gradient-to-r from-red-600 via-yellow-400 to-green-400 transition-all duration-100" style="width: 100%;"></div>
+        </div>
+        <div class="flex justify-between text-[9px] sm:text-[10px] mb-1">
+          <span id="specialLabel" class="text-cyan-300">MEGA RAYO</span>
+          <span id="energyText" class="text-cyan-300">0%</span>
+        </div>
+        <div class="w-full h-3 bg-gray-900 border border-cyan-400/80 rounded overflow-hidden">
+          <div id="energyBar" class="h-full bg-gradient-to-r from-red-600 to-yellow-400 transition-all duration-100" style="width: 0%;"></div>
+        </div>
+        <div id="superReadyBadge" class="hidden text-[8px] sm:text-[9px] text-center text-yellow-300 mt-1 animate-pulse">
+          ★ LISTO! [E / SHIFT / MEGA] ★
+        </div>
+      </div>
+
+      <!-- Combo -->
+      <div id="comboBox" class="hidden text-center pt-1">
+        <div id="comboCount" class="font-comic text-5xl sm:text-6xl text-yellow-400 text-glow-red leading-none">2 HITS</div>
+        <div class="text-[9px] text-cyan-300 tracking-widest">COMBO!</div>
+      </div>
+
+      <!-- Score y Oleada -->
+      <div class="flex items-start gap-2">
+        <div class="hud-panel rounded-lg p-2.5 sm:p-3 text-right">
+          <div class="text-[9px] sm:text-[10px] text-yellow-400 mb-1">SCORE</div>
+          <div id="scoreText" class="text-sm sm:text-lg text-white text-glow-yellow mb-1.5">000000</div>
+          <div class="text-[10px] sm:text-xs text-pink-400">
+            WAVE <span id="waveText" class="text-white text-sm">1</span>
+          </div>
+        </div>
+        <button id="muteBtn" class="pointer-events-auto hud-panel rounded-lg p-2.5 text-cyan-300 hover:text-white hover:bg-cyan-900/50 transition" title="Silenciar / Activar sonido">
+          <span id="soundIcon" class="text-base sm:text-lg">🔊</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Anuncio de Oleada -->
+    <div id="waveBanner" class="hidden absolute inset-0 flex flex-col items-center justify-center pointer-events-none z-25">
+      <div class="text-xs sm:text-sm text-red-400 tracking-widest mb-1">INCOMING!</div>
+      <h2 id="waveBannerText" class="font-comic text-7xl sm:text-9xl text-yellow-400 text-glow-red leading-none">
+        WAVE 1
+      </h2>
+    </div>
+
+    <!-- Controles Táctiles Multi-Touch -->
+    <div id="touchControls" class="hidden absolute inset-x-0 bottom-3 sm:bottom-5 px-4 sm:px-7 z-25 pointer-events-none flex justify-between items-end">
+      <div class="flex items-center gap-3 sm:gap-4 pointer-events-auto">
+        <button id="btnLeft" class="touch-btn w-16 h-16 sm:w-20 sm:h-20 rounded-2xl flex items-center justify-center text-white text-2xl sm:text-3xl font-bold" aria-label="Izquierda">◀</button>
+        <button id="btnRight" class="touch-btn w-16 h-16 sm:w-20 sm:h-20 rounded-2xl flex items-center justify-center text-white text-2xl sm:text-3xl font-bold" aria-label="Derecha">▶</button>
+      </div>
+      <div class="flex items-end gap-3 sm:gap-4 pointer-events-auto">
+        <button id="btnMega" class="touch-btn touch-btn-mega w-14 h-14 sm:w-16 sm:h-16 rounded-full flex flex-col items-center justify-center text-yellow-200 font-comic text-lg sm:text-xl leading-none" aria-label="Mega Rayo">
+          <span>MEGA</span>
+        </button>
+        <div class="flex flex-col items-center gap-2.5 sm:gap-3">
+          <button id="btnJump" class="touch-btn w-16 h-14 sm:w-20 sm:h-16 rounded-2xl flex flex-col items-center justify-center text-cyan-200 font-comic text-lg sm:text-xl leading-none" aria-label="Saltar">
+            <span class="text-base sm:text-lg leading-none">▲</span>
+            <span class="text-xs sm:text-sm tracking-wider">SALTO</span>
+          </button>
+          <button id="btnBlast" class="touch-btn touch-btn-blast w-20 h-20 sm:w-24 sm:h-24 rounded-full flex flex-col items-center justify-center text-white font-comic text-2xl sm:text-3xl leading-none tracking-wider" aria-label="Optic Blast">
+            <span>BLAST</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pantalla de Inicio -->
+    <div id="startScreen" class="absolute inset-0 z-30 flex flex-col items-center justify-center bg-[#090612]/80 backdrop-blur-sm p-4 text-center">
+      <div class="text-[10px] sm:text-xs text-cyan-400 tracking-[0.25em] mb-2 uppercase">
+        ★ 90s ARCADE SIDE-SCROLLER ★
+      </div>
+      <h1 class="font-comic text-6xl sm:text-8xl text-yellow-400 text-glow-red leading-none mb-1">CYCLOPS</h1>
+      <div class="font-comic text-3xl sm:text-5xl text-purple-400 text-glow-yellow mb-6">VS SENTINELS</div>
+
+      <div class="hud-panel rounded-xl p-4 sm:p-5 max-w-lg w-full mb-7 text-left text-[9px] sm:text-[11px] space-y-2.5 text-gray-200 leading-relaxed">
+        <div class="flex items-center gap-2"><span class="text-yellow-400 w-28">MOVER:</span> A / D o Flechas Izq/Der</div>
+        <div class="flex items-center gap-2"><span class="text-cyan-400 w-28">SALTAR:</span> W / Arriba / Espacio</div>
+        <div class="flex items-center gap-2"><span class="text-red-400 w-28">DISPARAR:</span> J / F / Clic Izq.</div>
+        <div class="flex items-center gap-2"><span class="text-pink-400 w-28">MEGA RAYO:</span> E / Shift / Botón MEGA</div>
+        <div class="text-[9px] text-yellow-300 text-center pt-1">★ OLEADA 10: DESBLOQUEA EL RAYO DEVASTADOR ★</div>
+      </div>
+
+      <button id="startBtn" class="btn-arcade font-comic text-4xl sm:text-5xl px-14 py-3.5 rounded-xl">JUGAR</button>
+    </div>
+
+    <!-- Pantalla de Resumen / Game Over / Victoria Oleada 10 -->
+    <div id="gameOverScreen" class="hidden absolute inset-0 z-30 flex flex-col items-center justify-center bg-black/85 backdrop-blur-sm p-4 text-center">
+      <h2 id="gameOverTitle" class="font-comic text-6xl sm:text-8xl text-red-500 text-glow-red mb-3">GAME OVER</h2>
+      <p id="gameOverSub" class="text-[10px] sm:text-xs text-gray-300 mb-6 tracking-wider max-w-md leading-relaxed">
+        LOS CENTINELAS HAN DOMINADO LA CIUDAD
+      </p>
+
+      <div class="hud-panel rounded-xl p-5 mb-7 w-full max-w-xs space-y-4">
+        <div>
+          <div class="text-[9px] text-yellow-400 mb-1">PUNTUACIÓN</div>
+          <div id="finalScore" class="text-2xl text-white">0</div>
+        </div>
+        <div>
+          <div class="text-[9px] text-pink-400 mb-1">OLEADA</div>
+          <div id="finalWave" class="text-2xl text-cyan-300">1</div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap justify-center gap-3">
+        <button id="continueBtn" class="hidden btn-arcade font-comic text-3xl sm:text-4xl px-8 py-3 rounded-xl">CONTINUAR OLEADA</button>
+        <button id="retryBtn" class="btn-arcade font-comic text-3xl sm:text-4xl px-10 py-3 rounded-xl">REINICIAR</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* =====================================================
+       * 1. TODAS LAS VARIABLES GLOBALES (DECLARADAS ARRIBA)
+       * ===================================================== */
+      var canvas = null;
+      var ctx = null;
+      var hud = null;
+      var startScreen = null;
+      var gameOverScreen = null;
+      var gameOverTitle = null;
+      var gameOverSub = null;
+      var startBtn = null;
+      var continueBtn = null;
+      var retryBtn = null;
+      var muteBtn = null;
+      var soundIcon = null;
+      var screenFlash = null;
+      var hpBar = null;
+      var hpText = null;
+      var energyBar = null;
+      var energyText = null;
+      var specialLabel = null;
+      var superReadyBadge = null;
+      var scoreText = null;
+      var waveText = null;
+      var comboBox = null;
+      var comboCount = null;
+      var waveBanner = null;
+      var waveBannerText = null;
+      var finalScore = null;
+      var finalWave = null;
+      var touchControls = null;
+      var btnLeft = null;
+      var btnRight = null;
+      var btnJump = null;
+      var btnBlast = null;
+      var btnMega = null;
+
+      var width = 800;
+      var height = 600;
+      var groundY = 510;
+      var player = null;
+      var gameState = 'menu'; // 'menu' | 'playing' | 'gameover'
+      var score = 0;
+      var wave = 1;
+      var combo = 0;
+      var comboTimer = 0;
+      var waveToSpawn = 0;
+      var spawnTimer = 0;
+      var waveDelay = 0;
+      var screenShake = 0;
+      var scrollOffset = 0;
+      var lastTime = 0;
+      var animTime = 0;
+      var rafId = null;
+      var keys = {};
+      var mouse = { x: 500, y: 300, active: false, down: false };
+      var touchState = { left: false, right: false, jump: false, blast: false };
+      var bullets = [];
+      var megaBeam = null;
+      var enemies = [];
+      var enemyProjectiles = [];
+      var particles = [];
+      var floatingTexts = [];
+      var bgLayerFar = [];
+      var bgLayerMid = [];
+      var audioCtx = null;
+      var isMuted = false;
+
+      /* =====================================================
+       * 2. AUDIO SINTETIZADO (WEB AUDIO API)
+       * ===================================================== */
+      function initAudio() {
+        try {
+          if (!audioCtx) {
+            var AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) audioCtx = new AC();
+          }
+          if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume();
+          }
+        } catch (e) {
+          // Ignorar si el navegador bloquea Web Audio
+        }
+      }
+
+      function playTone(type, startFreq, endFreq, duration, volume) {
+        if (isMuted || !audioCtx) return;
+        try {
+          var now = audioCtx.currentTime;
+          var osc = audioCtx.createOscillator();
+          var gain = audioCtx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(startFreq, now);
+          if (endFreq !== null) {
+            osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+          }
+          gain.gain.setValueAtTime(volume, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + duration + 0.02);
+        } catch (e) {}
+      }
+
+      function sfxBlast() { playTone('sawtooth', 580, 140, 0.12, 0.09); }
+      function sfxJump() { playTone('triangle', 180, 430, 0.14, 0.1); }
+      function sfxHit() { playTone('triangle', 140, 35, 0.14, 0.16); }
+      function sfxExhausted() { playTone('sine', 300, 70, 0.75, 0.16); }
+
+      function sfxMega(isDevastating) {
+        if (isMuted || !audioCtx) return;
+        var dur = isDevastating ? 1.15 : 0.7;
+        playTone('sawtooth', isDevastating ? 210 : 180, 45, dur, isDevastating ? 0.22 : 0.16);
+        playTone('square', isDevastating ? 420 : 320, 80, dur, 0.09);
+      }
+
+      function sfxExplosion(isBig) {
+        if (isMuted || !audioCtx) return;
+        try {
+          var dur = isBig ? 0.42 : 0.2;
+          var len = Math.floor(audioCtx.sampleRate * dur);
+          var buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+          var data = buf.getChannelData(0);
+          for (var i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+          var src = audioCtx.createBufferSource();
+          src.buffer = buf;
+          var filter = audioCtx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(isBig ? 520 : 900, audioCtx.currentTime);
+          filter.frequency.exponentialRampToValueAtTime(70, audioCtx.currentTime + dur);
+          var gain = audioCtx.createGain();
+          gain.gain.setValueAtTime(isBig ? 0.24 : 0.13, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+          src.connect(filter);
+          filter.connect(gain);
+          gain.connect(audioCtx.destination);
+          src.start();
+        } catch (e) {}
+      }
+
+      function sfxPowerup() {
+        if (isMuted || !audioCtx) return;
+        [440, 554, 659, 880].forEach(function (f, i) {
+          setTimeout(function () { playTone('sine', f, f, 0.12, 0.09); }, i * 45);
+        });
+      }
+
+      function sfxWave() {
+        if (isMuted || !audioCtx) return;
+        [261, 329, 392, 523].forEach(function (f, i) {
+          setTimeout(function () { playTone('square', f, f, 0.18, 0.05); }, i * 75);
+        });
+      }
+
+      /* =====================================================
+       * 3. UTILIDADES Y ESCENARIO PARALLAX
+       * ===================================================== */
+      function resizeCanvas() {
+        if (!canvas) return;
+        width = window.innerWidth;
+        height = window.innerHeight;
+        canvas.width = width;
+        canvas.height = height;
+        groundY = height - 90;
+        if (player && player.y > groundY) {
+          player.y = groundY;
+        }
+      }
+
+      function initCityBackground() {
+        bgLayerFar = [];
+        bgLayerMid = [];
+        for (var i = 0; i < 16; i++) {
+          bgLayerFar.push({ x: i * 130, w: 110 + Math.random() * 40, h: 180 + Math.random() * 190 });
+        }
+        for (var j = 0; j < 12; j++) {
+          bgLayerMid.push({ x: j * 180, w: 120 + Math.random() * 70, h: 110 + Math.random() * 150 });
+        }
+      }
+
+      function drawBackground(dt) {
+        if (!ctx) return;
+        if (gameState === 'playing' && (!player || !player.fainted)) {
+          scrollOffset += dt * 52;
+        }
+
+        var sky = ctx.createLinearGradient(0, 0, 0, groundY);
+        sky.addColorStop(0, '#0f0724');
+        sky.addColorStop(0.55, '#2b1055');
+        sky.addColorStop(1, '#581c87');
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, width, groundY);
+
+        // Luna retro brillante
+        ctx.save();
+        ctx.shadowColor = '#fde047';
+        ctx.shadowBlur = 40;
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(width * 0.78, height * 0.22, 48, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Capa lejana
+        var farLoop = 16 * 130;
+        ctx.fillStyle = '#180c33';
+        for (var i = 0; i < bgLayerFar.length; i++) {
+          var b = bgLayerFar[i];
+          var bx = (b.x - scrollOffset * 0.25) % farLoop;
+          if (bx < -b.w) bx += farLoop;
+          ctx.fillRect(bx, groundY - b.h, b.w, b.h);
+        }
+
+        // Capa media con ventanas iluminadas
+        var midLoop = 12 * 180;
+        for (var j = 0; j < bgLayerMid.length; j++) {
+          var bm = bgLayerMid[j];
+          var bmx = (bm.x - scrollOffset * 0.55) % midLoop;
+          if (bmx < -bm.w) bmx += midLoop;
+          ctx.fillStyle = '#0e0a1f';
+          ctx.fillRect(bmx, groundY - bm.h, bm.w, bm.h);
+          ctx.fillStyle = 'rgba(255, 210, 60, 0.22)';
+          for (var wy = groundY - bm.h + 18; wy < groundY - 25; wy += 24) {
+            for (var wx = bmx + 14; wx < bmx + bm.w - 18; wx += 22) {
+              if ((Math.floor(wx) + Math.floor(wy)) % 3 !== 0) {
+                ctx.fillRect(wx, wy, 10, 14);
+              }
+            }
+          }
+        }
+
+        // Farolas urbanas
+        var lampSpacing = 320;
+        for (var lx = -(scrollOffset % lampSpacing); lx < width + 100; lx += lampSpacing) {
+          ctx.fillStyle = '#1f2937';
+          ctx.fillRect(lx, groundY - 120, 8, 120);
+          ctx.fillRect(lx, groundY - 120, 26, 6);
+          ctx.fillStyle = 'rgba(253, 224, 71, 0.9)';
+          ctx.beginPath();
+          ctx.arc(lx + 24, groundY - 112, 6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Suelo / Carretera
+        var groundGrad = ctx.createLinearGradient(0, groundY, 0, height);
+        groundGrad.addColorStop(0, '#334155');
+        groundGrad.addColorStop(0.25, '#1e293b');
+        groundGrad.addColorStop(1, '#090612');
+        ctx.fillStyle = groundGrad;
+        ctx.fillRect(0, groundY, width, height - groundY);
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(0, groundY, width, 6);
+        ctx.fillStyle = 'rgba(250, 204, 21, 0.55)';
+        var dashW = 70;
+        var dashGap = 110;
+        for (var dx = -(scrollOffset % dashGap); dx < width + dashW; dx += dashGap) {
+          ctx.fillRect(dx, groundY + 34, dashW, 7);
+        }
+      }
+
+      function triggerFlash() {
+        if (!screenFlash) return;
+        screenFlash.style.opacity = '0.85';
+        setTimeout(function () {
+          if (screenFlash) screenFlash.style.opacity = '0';
+        }, 140);
+      }
+
+      function spawnParticles(x, y, color, count, speed) {
+        for (var i = 0; i < count; i++) {
+          var ang = Math.random() * Math.PI * 2;
+          var spd = (0.3 + Math.random() * 0.7) * speed;
+          particles.push({
+            x: x, y: y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            color: color,
+            size: 3 + Math.random() * 5,
+            life: 0.25 + Math.random() * 0.35,
+            maxLife: 0.6
+          });
+        }
+      }
+
+      function addFloatingText(x, y, text, color, size) {
+        floatingTexts.push({ x: x, y: y, text: text, color: color, size: size || 18, life: 0.9 });
+      }
+
+      /* =====================================================
+       * 4. JUGADOR: CÍCLOPE STICKMAN ARTICULADO
+       * ===================================================== */
+      function createPlayer() {
+        var scarf = [];
+        for (var i = 0; i < 6; i++) {
+          scarf.push({ x: 130 - i * 8, y: groundY - 62 });
+        }
+        return {
+          x: 130, y: groundY, w: 46, h: 84,
+          vx: 0, vy: 0,
+          speed: 330, jumpForce: -640, gravity: 1650,
+          grounded: true,
+          hp: 100, maxHp: 100,
+          energy: 0,
+          aimAngle: 0,
+          fireCooldown: 0,
+          recoil: 0,
+          invuln: 0,
+          walkCycle: 0,
+          fainted: false,
+          faintProgress: 0,
+          faintTimer: 0,
+          scarfPoints: scarf
+        };
+      }
+
+      function updatePlayer(dt) {
+        if (!player) return;
+
+        if (player.fainted) {
+          player.faintProgress = Math.min(1, player.faintProgress + dt * 2.2);
+          if (player.y < groundY) {
+            player.vy += player.gravity * dt;
+            player.y = Math.min(groundY, player.y + player.vy * dt);
+          }
+          player.faintTimer -= dt;
+          if (player.faintTimer <= 0 && gameState === 'playing') {
+            showSummaryScreen(true);
+          }
+          return;
+        }
+
+        var move = 0;
+        if (keys['KeyA'] || keys['ArrowLeft'] || touchState.left) move -= 1;
+        if (keys['KeyD'] || keys['ArrowRight'] || touchState.right) move += 1;
+
+        player.vx = move * player.speed;
+        player.x += player.vx * dt;
+        player.x = Math.max(45, Math.min(Math.max(width * 0.58, 300), player.x));
+
+        if (move !== 0 && player.grounded) {
+          player.walkCycle += dt * 13;
+        } else {
+          player.walkCycle = 0;
+        }
+
+        if ((keys['KeyW'] || keys['ArrowUp'] || keys['Space'] || touchState.jump) && player.grounded) {
+          player.vy = player.jumpForce;
+          player.grounded = false;
+          sfxJump();
+          spawnParticles(player.x, groundY, '#94a3b8', 8, 120);
+        }
+
+        player.vy += player.gravity * dt;
+        player.y += player.vy * dt;
+        if (player.y >= groundY) {
+          player.y = groundY;
+          player.vy = 0;
+          player.grounded = true;
+        }
+
+        // Bufanda amarilla ondeante
+        player.scarfPoints[0] = { x: player.x, y: player.y - 60 };
+        for (var i = 1; i < player.scarfPoints.length; i++) {
+          var prev = player.scarfPoints[i - 1];
+          var curr = player.scarfPoints[i];
+          var targetX = prev.x - 9 - (move !== 0 ? move * 3 : 0);
+          var targetY = prev.y + Math.sin(animTime * 11 + i * 0.9) * 3.5 + 1.5;
+          curr.x += (targetX - curr.x) * Math.min(1, dt * 18);
+          curr.y += (targetY - curr.y) * Math.min(1, dt * 18);
+        }
+
+        var eyeX = player.x + 12;
+        var eyeY = player.y - player.h + 10;
+        if (mouse.active) {
+          var dx = Math.max(25, mouse.x - eyeX);
+          var dy = mouse.y - eyeY;
+          player.aimAngle = Math.max(-0.85, Math.min(0.65, Math.atan2(dy, dx)));
+        } else {
+          player.aimAngle = 0;
+        }
+
+        if (player.fireCooldown > 0) player.fireCooldown -= dt;
+        if (player.recoil > 0) player.recoil = Math.max(0, player.recoil - dt * 40);
+        if (player.invuln > 0) player.invuln -= dt;
+
+        var firing = mouse.down || keys['KeyJ'] || keys['KeyF'] || keys['KeyZ'] || touchState.blast;
+        if (firing && player.fireCooldown <= 0 && !megaBeam) {
+          player.fireCooldown = 0.14;
+          player.recoil = 8;
+          var spd = 1080;
+          bullets.push({
+            x: eyeX, y: eyeY,
+            vx: Math.cos(player.aimAngle) * spd,
+            vy: Math.sin(player.aimAngle) * spd,
+            angle: player.aimAngle,
+            damage: 28,
+            life: 1.5
+          });
+          spawnParticles(eyeX, eyeY, '#ff003c', 5, 160);
+          screenShake = Math.max(screenShake, 2.5);
+          sfxBlast();
+        }
+      }
+
+      function triggerMegaBlast() {
+        if (!player || player.energy < 100 || megaBeam || player.fainted) return;
+        player.energy = 0;
+        updateHUD();
+        var isDevastating = wave >= 10;
+        megaBeam = {
+          timer: isDevastating ? 1.3 : 0.72,
+          maxTimer: isDevastating ? 1.3 : 0.72,
+          isDevastating: isDevastating
+        };
+        screenShake = isDevastating ? 32 : 14;
+        triggerFlash();
+        sfxMega(isDevastating);
+        addFloatingText(
+          player.x + 120,
+          player.y - player.h - 28,
+          isDevastating ? '★ ¡RAYO DEVASTADOR! ★' : '¡MEGA RAYO!',
+          isDevastating ? '#ffde00' : '#ff4d6d',
+          isDevastating ? 36 : 28
+        );
+      }
+
+      function playerTakeDamage(amount) {
+        if (!player || player.invuln > 0 || player.fainted) return;
+        player.hp = Math.max(0, player.hp - amount);
+        player.invuln = 0.7;
+        combo = 0;
+        updateComboHUD();
+        screenShake = 14;
+        sfxHit();
+        spawnParticles(player.x, player.y - 45, '#ffde00', 14, 240);
+        updateHUD();
+        if (player.hp <= 0) {
+          showSummaryScreen(false);
+        }
+      }
+
+      function playerFaint() {
+        if (!player) return;
+        player.fainted = true;
+        player.faintProgress = 0;
+        player.faintTimer = 2.4;
+        sfxExhausted();
+        addFloatingText(player.x, player.y - player.h - 15, 'AGOTADO...', '#94a3b8', 24);
+      }
+
+      function drawPlayer() {
+        if (!player || !ctx) return;
+        ctx.save();
+
+        var breathe = player.fainted ? 0 : Math.sin(animTime * 4.5) * 2;
+        var kickX = player.fainted ? 0 : -Math.cos(player.aimAngle) * player.recoil;
+
+        if (player.invuln > 0 && !player.fainted && Math.floor(player.invuln * 16) % 2 === 0) {
+          ctx.globalAlpha = 0.4;
+        }
+
+        // Sombra
+        var shadowScale = Math.max(0.4, 1 - (groundY - player.y) / 260);
+        ctx.fillStyle = 'rgba(0,0,0,0.45)';
+        ctx.beginPath();
+        ctx.ellipse(
+          player.x + kickX, groundY,
+          (player.fainted ? 48 : 24) * shadowScale,
+          7 * shadowScale,
+          0, 0, Math.PI * 2
+        );
+        ctx.fill();
+
+        // Bufanda amarilla
+        if (!player.fainted) {
+          ctx.save();
+          ctx.strokeStyle = '#ffde00';
+          ctx.lineWidth = 7;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          ctx.moveTo(player.scarfPoints[0].x + kickX, player.scarfPoints[0].y + breathe);
+          for (var i = 1; i < player.scarfPoints.length; i++) {
+            ctx.lineTo(player.scarfPoints[i].x + kickX, player.scarfPoints[i].y);
+          }
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        ctx.translate(player.x + kickX, player.y);
+
+        if (player.fainted) {
+          var angle = -player.faintProgress * (Math.PI / 2 - 0.06);
+          ctx.translate(0, -10 * player.faintProgress);
+          ctx.rotate(angle);
+        }
+
+        var legSwing = (!player.fainted && player.grounded) ? Math.sin(player.walkCycle) * 18 : 0;
+        var jumpSpread = (!player.fainted && !player.grounded) ? 16 : 0;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        // Pierna trasera
+        ctx.strokeStyle = '#0369a1';
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.moveTo(0, -34 + breathe);
+        ctx.lineTo(-8 - legSwing * 0.7 - jumpSpread * 0.5, -18);
+        ctx.lineTo(-10 - legSwing - jumpSpread, -4);
+        ctx.stroke();
+        ctx.strokeStyle = '#ffde00';
+        ctx.lineWidth = 9;
+        ctx.beginPath();
+        ctx.moveTo(-10 - legSwing - jumpSpread, -4);
+        ctx.lineTo(-2 - legSwing - jumpSpread, -4);
+        ctx.stroke();
+
+        // Pierna delantera
+        ctx.strokeStyle = '#0ea5e9';
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.moveTo(0, -34 + breathe);
+        ctx.lineTo(8 + legSwing * 0.7 + jumpSpread * 0.5, -18);
+        ctx.lineTo(10 + legSwing + jumpSpread, -4);
+        ctx.stroke();
+        ctx.strokeStyle = '#ffde00';
+        ctx.lineWidth = 9;
+        ctx.beginPath();
+        ctx.moveTo(10 + legSwing + jumpSpread, -4);
+        ctx.lineTo(19 + legSwing + jumpSpread, -4);
+        ctx.stroke();
+
+        // Torso
+        ctx.strokeStyle = '#0ea5e9';
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.moveTo(0, -64 + breathe);
+        ctx.lineTo(0, -34 + breathe);
+        ctx.stroke();
+
+        // Cinturón amarillo con hebilla X
+        ctx.strokeStyle = '#ffde00';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(-9, -36 + breathe);
+        ctx.lineTo(9, -36 + breathe);
+        ctx.stroke();
+        ctx.fillStyle = '#dc2626';
+        ctx.beginPath();
+        ctx.arc(0, -36 + breathe, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Brazo trasero
+        ctx.strokeStyle = '#0369a1';
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.moveTo(0, -58 + breathe);
+        ctx.lineTo(-14 - legSwing * 0.4, -48 + breathe);
+        ctx.lineTo(-20 - legSwing * 0.4, -38 + breathe);
+        ctx.stroke();
+
+        // Brazo delantero hacia el visor
+        ctx.strokeStyle = '#0ea5e9';
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.moveTo(0, -58 + breathe);
+        ctx.lineTo(12, -62 + breathe);
+        ctx.lineTo(16, -72 + breathe);
+        ctx.stroke();
+        ctx.fillStyle = '#ffde00';
+        ctx.beginPath();
+        ctx.arc(16, -72 + breathe, 5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Cabeza
+        ctx.fillStyle = '#0284c7';
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(2, -76 + breathe, 14, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Visor rojo brillante
+        ctx.fillStyle = '#ffde00';
+        ctx.fillRect(2, -82 + breathe, 15, 9);
+        ctx.shadowColor = '#ff003c';
+        ctx.shadowBlur = player.fainted ? 4 : 18;
+        ctx.fillStyle = player.fainted ? '#7f1d1d' : '#ff003c';
+        ctx.fillRect(6, -80 + breathe, 12, 5.5);
+        if (!player.fainted) {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(10, -79 + breathe, 7, 2.5);
+        }
+        ctx.shadowBlur = 0;
+
+        ctx.restore();
+
+        // Estrellitas de mareo al estar desmayado
+        if (player.fainted && player.faintProgress > 0.65) {
+          var headX = player.x - 74;
+          var headY = groundY - 28;
+          ctx.save();
+          for (var s = 0; s < 3; s++) {
+            var a = animTime * 4.2 + (s * Math.PI * 2) / 3;
+            var sx = headX + Math.cos(a) * 18;
+            var sy = headY + Math.sin(a) * 7;
+            ctx.fillStyle = '#ffde00';
+            ctx.shadowColor = '#ffde00';
+            ctx.shadowBlur = 10;
+            ctx.font = 'bold 16px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('★', sx, sy);
+          }
+          ctx.restore();
+        }
+      }
+
+      /* =====================================================
+       * 5. ENEMIGOS: CENTINELAS
+       * ===================================================== */
+      function spawnEnemy() {
+        var r = Math.random();
+        var type = 'standard';
+        if (wave >= 3 && r > 0.76) type = 'heavy';
+        else if (wave >= 2 && r > 0.48) type = 'hover';
+
+        var e = {
+          type: type,
+          x: width + 60 + Math.random() * 80,
+          y: groundY,
+          baseY: groundY,
+          w: 58, h: 98,
+          hp: 70 + wave * 12,
+          maxHp: 70 + wave * 12,
+          speed: 82 + wave * 9,
+          points: 60,
+          fireRate: 2.3,
+          fireTimer: 1 + Math.random() * 1.4,
+          hitFlash: 0,
+          anim: Math.random() * Math.PI * 2
+        };
+
+        if (type === 'hover') {
+          e.w = 54;
+          e.h = 62;
+          e.y = groundY - 120 - Math.random() * 110;
+          e.baseY = e.y;
+          e.hp = 45 + wave * 8;
+          e.maxHp = e.hp;
+          e.speed = 115 + wave * 12;
+          e.points = 80;
+          e.fireRate = 2.0;
+        } else if (type === 'heavy') {
+          e.w = 78;
+          e.h = 122;
+          e.hp = 160 + wave * 28;
+          e.maxHp = e.hp;
+          e.speed = 55 + wave * 6;
+          e.points = 150;
+          e.fireRate = 1.65;
+        }
+
+        enemies.push(e);
+      }
+
+      function destroySentinel(s) {
+        combo++;
+        comboTimer = 2.4;
+        var bonus = Math.min(1.5, 1 + Math.floor(combo / 8) * 0.1);
+        var gained = Math.round(s.points * bonus);
+        score += gained;
+
+        if (player) {
+          player.energy = Math.min(100, player.energy + (s.type === 'heavy' ? 8 : 4));
+        }
+
+        screenShake = Math.max(screenShake, s.type === 'heavy' ? 14 : 6);
+        sfxExplosion(s.type === 'heavy');
+        spawnParticles(s.x, s.y - s.h * 0.5, '#c084fc', s.type === 'heavy' ? 24 : 14, 240);
+        spawnParticles(s.x, s.y - s.h * 0.5, '#ffde00', 10, 180);
+        addFloatingText(s.x, s.y - s.h, '+' + gained, '#ffde00', 20);
+        updateHUD();
+        updateComboHUD();
+      }
+
+      function drawEnemy(e) {
+        if (!ctx) return;
+        ctx.save();
+        ctx.translate(e.x, e.y);
+
+        if (e.type !== 'hover') {
+          ctx.fillStyle = 'rgba(0,0,0,0.45)';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, e.w * 0.48, 8, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        var bodyColor = e.hitFlash > 0 ? '#ffffff' : (e.type === 'heavy' ? '#4c1d95' : '#6b21a8');
+        var armorColor = e.hitFlash > 0 ? '#ffffff' : (e.type === 'hover' ? '#7e22ce' : '#312e81');
+        var eyeColor = e.type === 'heavy' ? '#ffde00' : '#ff003c';
+        var step = e.type === 'hover' ? 0 : Math.sin(e.anim) * 8;
+
+        if (e.type !== 'hover') {
+          ctx.fillStyle = armorColor;
+          ctx.fillRect(-e.w * 0.34, -e.h * 0.38 + step * 0.4, e.w * 0.26, e.h * 0.38);
+          ctx.fillRect(e.w * 0.08, -e.h * 0.38 - step * 0.4, e.w * 0.26, e.h * 0.38);
+        } else {
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.75)';
+          ctx.beginPath();
+          ctx.moveTo(-12, -4);
+          ctx.lineTo(12, -4);
+          ctx.lineTo(0, 14 + Math.random() * 10);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        ctx.fillStyle = bodyColor;
+        ctx.strokeStyle = '#c084fc';
+        ctx.lineWidth = 2;
+        ctx.fillRect(-e.w * 0.42, -e.h * 0.8, e.w * 0.84, e.h * 0.48);
+        ctx.strokeRect(-e.w * 0.42, -e.h * 0.8, e.w * 0.84, e.h * 0.48);
+
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(-e.w * 0.1, -e.h * 0.56, e.type === 'heavy' ? 10 : 7, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = armorColor;
+        ctx.fillRect(-e.w * 0.28, -e.h, e.w * 0.56, e.h * 0.24);
+        ctx.strokeRect(-e.w * 0.28, -e.h, e.w * 0.56, e.h * 0.24);
+
+        ctx.fillStyle = eyeColor;
+        ctx.shadowColor = eyeColor;
+        ctx.shadowBlur = 12;
+        ctx.fillRect(-e.w * 0.22, -e.h * 0.9, 12, 6);
+        ctx.shadowBlur = 0;
+
+        if (e.hp < e.maxHp) {
+          var bw = e.w * 0.8;
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(-bw / 2, -e.h - 12, bw, 5);
+          ctx.fillStyle = '#ef4444';
+          ctx.fillRect(-bw / 2, -e.h - 12, bw * Math.max(0, e.hp / e.maxHp), 5);
+        }
+
+        ctx.restore();
+      }
+
+      /* =====================================================
+       * 6. HUD Y OLEADAS
+       * ===================================================== */
+      function updateHUD() {
+        if (!player) return;
+
+        hpBar.style.width = ((player.hp / player.maxHp) * 100) + '%';
+        hpText.textContent = player.hp + '/' + player.maxHp;
+
+        var en = Math.floor(player.energy);
+        energyBar.style.width = en + '%';
+        energyText.textContent = en + '%';
+
+        var isDev = wave >= 10;
+        if (isDev) {
+          specialLabel.textContent = '★ RAYO DEVASTADOR ★';
+          specialLabel.className = 'text-yellow-300 font-bold animate-pulse';
+          btnMega.classList.add('devastating');
+        } else {
+          specialLabel.textContent = 'MEGA RAYO';
+          specialLabel.className = 'text-cyan-300';
+          btnMega.classList.remove('devastating');
+        }
+
+        if (en >= 100) {
+          energyBar.className = isDev
+            ? 'h-full bg-gradient-to-r from-red-500 via-yellow-300 to-white transition-all duration-100'
+            : 'h-full bg-gradient-to-r from-yellow-400 via-white to-yellow-300 transition-all duration-100';
+          superReadyBadge.classList.remove('hidden');
+          btnMega.classList.add('ready');
+        } else {
+          energyBar.className = 'h-full bg-gradient-to-r from-red-600 to-yellow-400 transition-all duration-100';
+          superReadyBadge.classList.add('hidden');
+          btnMega.classList.remove('ready');
+        }
+
+        scoreText.textContent = String(score).padStart(6, '0');
+        waveText.textContent = wave;
+      }
+
+      function updateComboHUD() {
+        if (combo >= 2) {
+          comboBox.classList.remove('hidden');
+          comboCount.textContent = combo + ' HITS';
+        } else {
+          comboBox.classList.add('hidden');
+        }
+      }
+
+      function startWave(w) {
+        wave = w;
+        waveToSpawn = 5 + w * 3;
+        spawnTimer = 0.6;
+        updateHUD();
+        sfxWave();
+
+        waveBannerText.textContent = 'WAVE ' + wave;
+        waveBanner.classList.remove('hidden');
+        waveBannerText.classList.remove('wave-announce');
+        void waveBannerText.offsetWidth;
+        waveBannerText.classList.add('wave-announce');
+        setTimeout(function () {
+          waveBanner.classList.add('hidden');
+        }, 2200);
+      }
+
+      /* =====================================================
+       * 7. CONTROL DE ESTADOS Y GAME LOOP
+       * ===================================================== */
+      function startGame(e) {
+        if (e && e.cancelable) e.preventDefault();
+        initAudio();
+
+        score = 0;
+        wave = 1;
+        combo = 0;
+        comboTimer = 0;
+        player = createPlayer();
+        bullets = [];
+        megaBeam = null;
+        enemies = [];
+        enemyProjectiles = [];
+        particles = [];
+        floatingTexts = [];
+        screenShake = 0;
+        waveDelay = 0;
+        gameState = 'playing';
+
+        startScreen.classList.add('hidden');
+        gameOverScreen.classList.add('hidden');
+        continueBtn.classList.add('hidden');
+        hud.classList.remove('hidden');
+        touchControls.classList.remove('hidden');
+
+        updateComboHUD();
+        startWave(1);
+
+        if (rafId) cancelAnimationFrame(rafId);
+        lastTime = performance.now();
+        rafId = requestAnimationFrame(gameLoop);
+      }
+
+      function continueNextWave(e) {
+        if (e && e.cancelable) e.preventDefault();
+        initAudio();
+        if (!player) {
+          startGame();
+          return;
+        }
+
+        player.fainted = false;
+        player.faintProgress = 0;
+        player.hp = Math.min(player.maxHp, player.hp + 35);
+        player.energy = 0;
+        megaBeam = null;
+        enemyProjectiles = [];
+        gameState = 'playing';
+
+        gameOverScreen.classList.add('hidden');
+        continueBtn.classList.add('hidden');
+        hud.classList.remove('hidden');
+        touchControls.classList.remove('hidden');
+
+        updateHUD();
+        startWave(wave + 1);
+
+        if (rafId) cancelAnimationFrame(rafId);
+        lastTime = performance.now();
+        rafId = requestAnimationFrame(gameLoop);
+      }
+
+      function showSummaryScreen(victory) {
+        gameState = 'gameover';
+        hud.classList.add('hidden');
+        touchControls.classList.add('hidden');
+        gameOverScreen.classList.remove('hidden');
+
+        finalScore.textContent = score;
+        finalWave.textContent = wave;
+
+        if (victory) {
+          gameOverTitle.textContent = '¡OLEADA ARRASA-TODO!';
+          gameOverTitle.className = 'font-comic text-5xl sm:text-7xl text-yellow-400 text-glow-red mb-3';
+          gameOverSub.textContent = 'CÍCLOPE SE HA DESMAYADO TRAS DESATAR EL RAYO DEVASTADOR';
+          continueBtn.classList.remove('hidden');
+        } else {
+          gameOverTitle.textContent = 'GAME OVER';
+          gameOverTitle.className = 'font-comic text-6xl sm:text-8xl text-red-500 text-glow-red mb-3';
+          gameOverSub.textContent = 'LOS CENTINELAS HAN DOMINADO LA CIUDAD';
+          continueBtn.classList.add('hidden');
+        }
+      }
+
+      function gameLoop(now) {
+        if (gameState !== 'playing') return;
+        var dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        animTime += dt;
+
+        if (combo > 0) {
+          comboTimer -= dt;
+          if (comboTimer <= 0) {
+            combo = 0;
+            updateComboHUD();
+          }
+        }
+
+        // Spawner de enemigos por oleada
+        if (player && !player.fainted && !megaBeam) {
+          if (waveToSpawn > 0) {
+            spawnTimer -= dt;
+            if (spawnTimer <= 0) {
+              spawnEnemy();
+              waveToSpawn--;
+              spawnTimer = Math.max(0.45, 1.35 - wave * 0.08);
+            }
+          } else if (enemies.length === 0) {
+            waveDelay += dt;
+            if (waveDelay > 1.2) {
+              waveDelay = 0;
+              startWave(wave + 1);
+            }
+          }
+        }
+
+        // Rayo Especial (Mega Rayo en 1-9, Rayo Devastador en 10+)
+        if (megaBeam && player) {
+          megaBeam.timer -= dt;
+          screenShake = Math.max(screenShake, megaBeam.isDevastating ? 22 : 10);
+
+          var beamY = player.y - player.h + 16;
+          var beamHalfH = megaBeam.isDevastating ? height * 0.5 : 70;
+
+          for (var mi = enemies.length - 1; mi >= 0; mi--) {
+            var me = enemies[mi];
+            var inRangeY = megaBeam.isDevastating || (me.y > beamY - beamHalfH && me.y - me.h < beamY + beamHalfH);
+            if (me.x > player.x && inRangeY) {
+              spawnParticles(me.x, me.y - me.h * 0.5, '#ff003c', 10, 280);
+              destroySentinel(me);
+              enemies.splice(mi, 1);
+            }
+          }
+
+          enemyProjectiles = [];
+
+          if (megaBeam.timer <= 0) {
+            var wasDev = megaBeam.isDevastating;
+            megaBeam = null;
+            if (wasDev) {
+              waveToSpawn = 0;
+              playerFaint();
+            }
+          }
+        }
+
+        updatePlayer(dt);
+
+        // Rayos ópticos normales
+        for (var bi = bullets.length - 1; bi >= 0; bi--) {
+          var b = bullets[bi];
+          b.x += b.vx * dt;
+          b.y += b.vy * dt;
+          b.life -= dt;
+
+          var hit = false;
+          for (var ej = enemies.length - 1; ej >= 0; ej--) {
+            var en = enemies[ej];
+            if (
+              b.x > en.x - en.w * 0.55 &&
+              b.x < en.x + en.w * 0.55 &&
+              b.y > en.y - en.h &&
+              b.y < en.y
+            ) {
+              spawnParticles(b.x, b.y, '#ff003c', 6, 160);
+              en.hp -= b.damage;
+              en.hitFlash = 0.08;
+              if (en.hp <= 0) {
+                destroySentinel(en);
+                enemies.splice(ej, 1);
+              }
+              hit = true;
+              break;
+            }
+          }
+
+          if (hit || b.life <= 0 || b.x > width + 50 || b.y < -50 || b.y > height + 50) {
+            bullets.splice(bi, 1);
+          }
+        }
+
+        // Actualizar enemigos
+        for (var ei = enemies.length - 1; ei >= 0; ei--) {
+          var e = enemies[ei];
+          e.anim += dt * 5;
+          if (e.hitFlash > 0) e.hitFlash -= dt;
+
+          e.x -= e.speed * dt;
+          if (e.type === 'hover') {
+            e.y = e.baseY + Math.sin(e.anim) * 18;
+          }
+
+          e.fireTimer -= dt;
+          if (player && e.fireTimer <= 0 && e.x < width - 30 && e.x > player.x + 80) {
+            e.fireTimer = Math.max(0.8, e.fireRate - wave * 0.05);
+
+            var px = e.x - e.w * 0.35;
+            var py = e.y - e.h * 0.6;
+            var tx = player.x;
+            var ty = player.y - player.h * 0.55;
+            var ang = Math.atan2(ty - py, tx - px);
+            var pspd = e.type === 'heavy' ? 320 : 280;
+
+            enemyProjectiles.push({
+              x: px, y: py,
+              vx: Math.cos(ang) * pspd,
+              vy: Math.sin(ang) * pspd,
+              radius: e.type === 'heavy' ? 11 : 7,
+              damage: e.type === 'heavy' ? 18 : 12,
+              color: e.type === 'heavy' ? '#ff007f' : '#f43f5e'
+            });
+          }
+
+          if (
+            player &&
+            Math.abs(e.x - player.x) < e.w * 0.45 + 18 &&
+            player.y > e.y - e.h &&
+            player.y - player.h < e.y
+          ) {
+            playerTakeDamage(16);
+          }
+
+          if (e.x < -90) enemies.splice(ei, 1);
+        }
+
+        // Proyectiles enemigos
+        for (var pi = enemyProjectiles.length - 1; pi >= 0; pi--) {
+          var pr = enemyProjectiles[pi];
+          pr.x += pr.vx * dt;
+          pr.y += pr.vy * dt;
+
+          if (
+            player &&
+            Math.abs(pr.x - player.x) < 22 &&
+            pr.y > player.y - player.h &&
+            pr.y < player.y
+          ) {
+            playerTakeDamage(pr.damage);
+            enemyProjectiles.splice(pi, 1);
+            continue;
+          }
+
+          if (pr.x < -40 || pr.x > width + 40 || pr.y < -40 || pr.y > height + 40) {
+            enemyProjectiles.splice(pi, 1);
+          }
+        }
+
+        // Partículas y textos flotantes
+        for (var pti = particles.length - 1; pti >= 0; pti--) {
+          var pt = particles[pti];
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          pt.life -= dt;
+          if (pt.life <= 0) particles.splice(pti, 1);
+        }
+
+        for (var fti = floatingTexts.length - 1; fti >= 0; fti--) {
+          var ft = floatingTexts[fti];
+          ft.y -= 42 * dt;
+          ft.life -= dt;
+          if (ft.life <= 0) floatingTexts.splice(fti, 1);
+        }
+
+        // RENDERIZADO
+        ctx.save();
+
+        if (screenShake > 0) {
+          var sx = (Math.random() - 0.5) * screenShake;
+          var sy = (Math.random() - 0.5) * screenShake;
+          ctx.translate(sx, sy);
+          screenShake = Math.max(0, screenShake - dt * 45);
+        }
+
+        drawBackground(dt);
+
+        // Dibujar Rayo Especial
+        if (megaBeam && player) {
+          var mby = player.y - player.h + 16;
+          var mbh = megaBeam.isDevastating
+            ? height * 0.78 + Math.sin(animTime * 45) * 28
+            : 95 + Math.sin(animTime * 40) * 14;
+
+          ctx.save();
+          ctx.shadowColor = megaBeam.isDevastating ? '#ffde00' : '#ff003c';
+          ctx.shadowBlur = megaBeam.isDevastating ? 60 : 35;
+
+          ctx.fillStyle = megaBeam.isDevastating
+            ? 'rgba(255, 0, 60, 0.9)'
+            : 'rgba(255, 0, 60, 0.78)';
+          ctx.fillRect(player.x + 12, mby - mbh / 2, width, mbh);
+
+          ctx.fillStyle = '#ff6b6b';
+          ctx.fillRect(player.x + 12, mby - mbh * 0.34, width, mbh * 0.68);
+
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(player.x + 12, mby - mbh * 0.16, width, mbh * 0.32);
+
+          ctx.restore();
+        }
+
+        // Dibujar rayos ópticos normales
+        for (var rbi = 0; rbi < bullets.length; rbi++) {
+          var rb = bullets[rbi];
+          ctx.save();
+          ctx.translate(rb.x, rb.y);
+          ctx.rotate(rb.angle);
+          ctx.shadowColor = '#ff003c';
+          ctx.shadowBlur = 16;
+          ctx.fillStyle = '#ff003c';
+          ctx.fillRect(-26, -6, 52, 12);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(-18, -2.5, 36, 5);
+          ctx.restore();
+        }
+
+        // Proyectiles enemigos
+        for (var ep = 0; ep < enemyProjectiles.length; ep++) {
+          var epr = enemyProjectiles[ep];
+          ctx.save();
+          ctx.shadowColor = epr.color;
+          ctx.shadowBlur = 12;
+          ctx.fillStyle = epr.color;
+          ctx.beginPath();
+          ctx.ellipse(epr.x, epr.y, epr.radius * 1.4, epr.radius * 0.8, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(epr.x - 2, epr.y, epr.radius * 0.4, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        for (var de = 0; de < enemies.length; de++) {
+          drawEnemy(enemies[de]);
+        }
+
+        drawPlayer();
+
+        // Partículas
+        for (var dpt = 0; dpt < particles.length; dpt++) {
+          var dp = particles[dpt];
+          ctx.globalAlpha = Math.max(0, dp.life / dp.maxLife);
+          ctx.fillStyle = dp.color;
+          ctx.fillRect(dp.x - dp.size / 2, dp.y - dp.size / 2, dp.size, dp.size);
+        }
+        ctx.globalAlpha = 1;
+
+        // Textos flotantes
+        for (var dft = 0; dft < floatingTexts.length; dft++) {
+          var df = floatingTexts[dft];
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, df.life);
+          ctx.font = 'bold ' + df.size + 'px "Bangers", cursive';
+          ctx.fillStyle = df.color;
+          ctx.textAlign = 'center';
+          ctx.fillText(df.text, df.x, df.y);
+          ctx.restore();
+        }
+
+        ctx.restore();
+
+        rafId = requestAnimationFrame(gameLoop);
+      }
+
+      /* =====================================================
+       * 8. INICIALIZACIÓN SEGURA EN DOMContentLoaded
+       * ===================================================== */
+      function bindTouchButton(btn, stateKey) {
+        if (!btn) return;
+        var press = function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          initAudio();
+          touchState[stateKey] = true;
+          btn.classList.add('pressed');
+        };
+        var release = function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          touchState[stateKey] = false;
+          btn.classList.remove('pressed');
+        };
+        btn.addEventListener('pointerdown', press);
+        btn.addEventListener('pointerup', release);
+        btn.addEventListener('pointercancel', release);
+        btn.addEventListener('pointerleave', release);
+      }
+
+      function initApp() {
+        canvas = document.getElementById('gameCanvas');
+        ctx = canvas.getContext('2d');
+
+        hud = document.getElementById('hud');
+        startScreen = document.getElementById('startScreen');
+        gameOverScreen = document.getElementById('gameOverScreen');
+        gameOverTitle = document.getElementById('gameOverTitle');
+        gameOverSub = document.getElementById('gameOverSub');
+        startBtn = document.getElementById('startBtn');
+        continueBtn = document.getElementById('continueBtn');
+        retryBtn = document.getElementById('retryBtn');
+        muteBtn = document.getElementById('muteBtn');
+        soundIcon = document.getElementById('soundIcon');
+        screenFlash = document.getElementById('screenFlash');
+        hpBar = document.getElementById('hpBar');
+        hpText = document.getElementById('hpText');
+        energyBar = document.getElementById('energyBar');
+        energyText = document.getElementById('energyText');
+        specialLabel = document.getElementById('specialLabel');
+        superReadyBadge = document.getElementById('superReadyBadge');
+        scoreText = document.getElementById('scoreText');
+        waveText = document.getElementById('waveText');
+        comboBox = document.getElementById('comboBox');
+        comboCount = document.getElementById('comboCount');
+        waveBanner = document.getElementById('waveBanner');
+        waveBannerText = document.getElementById('waveBannerText');
+        finalScore = document.getElementById('finalScore');
+        finalWave = document.getElementById('finalWave');
+        touchControls = document.getElementById('touchControls');
+        btnLeft = document.getElementById('btnLeft');
+        btnRight = document.getElementById('btnRight');
+        btnJump = document.getElementById('btnJump');
+        btnBlast = document.getElementById('btnBlast');
+        btnMega = document.getElementById('btnMega');
+
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+        initCityBackground();
+
+        // Teclado
+        window.addEventListener('keydown', function (e) {
+          keys[e.code] = true;
+          if (
+            gameState === 'playing' &&
+            (e.code === 'KeyE' || e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyK')
+          ) {
+            triggerMegaBlast();
+          }
+        });
+        window.addEventListener('keyup', function (e) {
+          keys[e.code] = false;
+        });
+
+        // Ratón y touch en canvas para apuntar
+        canvas.addEventListener('mousemove', function (e) {
+          mouse.x = e.clientX;
+          mouse.y = e.clientY;
+          mouse.active = true;
+        });
+        canvas.addEventListener('mousedown', function (e) {
+          if (gameState !== 'playing') return;
+          initAudio();
+          if (e.button === 0) mouse.down = true;
+          if (e.button === 2) triggerMegaBlast();
+        });
+        window.addEventListener('mouseup', function (e) {
+          if (e.button === 0) mouse.down = false;
+        });
+        canvas.addEventListener('touchstart', function (e) {
+          if (gameState !== 'playing') return;
+          var t = e.touches[0];
+          if (t) {
+            mouse.x = t.clientX;
+            mouse.y = t.clientY;
+            mouse.active = true;
+          }
+        }, { passive: true });
+        canvas.addEventListener('touchmove', function (e) {
+          if (gameState !== 'playing') return;
+          var t = e.touches[0];
+          if (t) {
+            mouse.x = t.clientX;
+            mouse.y = t.clientY;
+            mouse.active = true;
+          }
+        }, { passive: true });
+
+        // Botones táctiles multi-touch
+        bindTouchButton(btnLeft, 'left');
+        bindTouchButton(btnRight, 'right');
+        bindTouchButton(btnJump, 'jump');
+        bindTouchButton(btnBlast, 'blast');
+        btnMega.addEventListener('pointerdown', function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          initAudio();
+          if (gameState === 'playing') triggerMegaBlast();
+        });
+
+        // Botones de menú (click + touchstart para respuesta inmediata)
+        startBtn.addEventListener('click', startGame);
+        startBtn.addEventListener('touchstart', startGame, { passive: false });
+        continueBtn.addEventListener('click', continueNextWave);
+        continueBtn.addEventListener('touchstart', continueNextWave, { passive: false });
+        retryBtn.addEventListener('click', startGame);
+        retryBtn.addEventListener('touchstart', startGame, { passive: false });
+        muteBtn.addEventListener('click', function () {
+          initAudio();
+          isMuted = !isMuted;
+          soundIcon.textContent = isMuted ? '🔇' : '🔊';
+        });
+
+        // Dibujo inicial del fondo
+        drawBackground(0);
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initApp);
+      } else {
+        initApp();
+      }
+    })();
+  </script>
+</body>
+</html>
